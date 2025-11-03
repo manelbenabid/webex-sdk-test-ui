@@ -97,7 +97,7 @@ export class WebexMeetingComponent {
 
       console.log("Registering guest device…");
       await this.webex.meetings.register();
-      console.log("✅ Guest registered with Webex meetings service.");
+      console.log(" Guest registered with Webex meetings service.");
 
       console.log("STEP 5 — Creating meeting object in SDK…");
 
@@ -108,16 +108,17 @@ export class WebexMeetingComponent {
 
       console.log("Meeting destination:", destination);
 
-      const meeting = await this.webex.meetings.create(destination);
+      const meeting = await this.webex.meetings.create(destination);    
+
       this.currentMeeting = meeting;
 
       this.bindMeetingEvents(meeting);
 
       console.log("Joining meeting with media…");
 
-      await this.joinMeeting(meeting);
+      await this.joinMeeting(meeting, meetingPassword);
 
-      console.log("✅ Successfully joined embedded meeting.");
+      console.log(" Successfully joined embedded meeting.");
 
     } catch (err) {
       console.error("Meeting start FAILED:", err);
@@ -145,9 +146,10 @@ export class WebexMeetingComponent {
     });
   }
 
-  private async joinMeeting(meeting: any) {
+  private async joinMeeting(meeting: any, meetingPassword?: string) {
     const micStream = await this.webex.meetings.mediaHelpers.createMicrophoneStream({
-      echoCancellation: true
+      echoCancellation: true,
+      noiseSuppression: true
     });
 
     const camStream = await this.webex.meetings.mediaHelpers.createCameraStream({
@@ -158,18 +160,24 @@ export class WebexMeetingComponent {
     (document.getElementById("self-view") as HTMLVideoElement).srcObject =
       camStream.outputStream;
 
-    await meeting.joinWithMedia({
-      mediaSettings: {
-        receiveVideo: true,
-        receiveAudio: true,
-        sendVideo: true,
-        sendAudio: true
+    const meetingOptions = {
+      mediaOptions: {
+        allowMediaInLobby: true,
+        shareAudioEnabled: true,
+        shareVideoEnabled: true,
+        localStreams:{
+          camera:camStream,
+          microphone: micStream
+        },      
       },
-      localStreams: {
-        camera: camStream,
-        microphone: micStream
-      }
-    });
+    };
+
+    if (meetingPassword) {
+    console.log("Verifying meeting password...");
+    await meeting.verifyPassword(meetingPassword);
+  }
+
+    await meeting.joinWithMedia(meetingOptions);
   }
 
   endMeeting() {
