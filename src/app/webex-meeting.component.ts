@@ -75,6 +75,16 @@ export class WebexMeetingComponent {
       const meetingPassword = meetingResp?.password;
       const sipAddress = meetingResp?.sipAddress;
 
+      // Construct a guest join URL
+      const joinUrl = meetingResp?.webLink || `https://web.webex.com/meet/${meetingId}`;
+
+
+      // Print the URL for testing (open it in another browser or incognito window)
+      console.log("Guest join link (open in another browser):", joinUrl);
+      console.log("Meeting Password:", meetingPassword);
+
+
+
       if (!meetingId || !meetingPassword) {
         console.error('Missing required fields:', meetingResp);
         throw new Error('Backend did not return meetingId or password');
@@ -162,22 +172,19 @@ export class WebexMeetingComponent {
     meeting.on('error', (err: any) => console.error('Meeting error:', err));
 
     // media:ready - attach remote streams to proper HTML elements safely
-    meeting.on('media:ready', (media: any) => {
-      try {
-        if (media.type === 'remoteVideo') {
-          if (this.remoteVideoRef && this.remoteVideoRef.nativeElement) {
-            this.remoteVideoRef.nativeElement.srcObject = media.stream;
-          }
-        }
-        if (media.type === 'remoteAudio') {
-          if (this.remoteAudioRef && this.remoteAudioRef.nativeElement) {
-            this.remoteAudioRef.nativeElement.srcObject = media.stream;
-          }
-        }
-      } catch (e) {
-        console.warn('Failed to attach remote media safely', e);
-      }
-    });
+    meeting.on("media:ready", (media: any) => {
+  if (media.type === "remoteVideo") {
+    console.log("🎥 Remote video stream received.");
+    this.attachStreamToElement("remote-view-video", media.stream);
+  }
+
+  if (media.type === "remoteAudio") {
+    console.log("🔊 Remote audio stream received.");
+    const audioEl = document.getElementById("remote-view-audio") as HTMLAudioElement | null;
+    if (audioEl) audioEl.srcObject = media.stream;
+  }
+});
+
 
     // media:stopped - detach
     meeting.on('media:stopped', (media: any) => {
@@ -315,6 +322,21 @@ export class WebexMeetingComponent {
       console.error('Failed to toggle video:', err);
     }
   }
+
+  private attachStreamToElement(elementId: string, stream: MediaStream) {
+  const videoEl = document.getElementById(elementId) as HTMLVideoElement | null;
+
+  if (!videoEl) {
+    console.warn(` Video element ${elementId} not yet available. Retrying in 500ms…`);
+    setTimeout(() => this.attachStreamToElement(elementId, stream), 500);
+    return;
+  }
+
+  videoEl.srcObject = stream;
+  videoEl.play().catch(err => console.warn("Video play() failed:", err));
+  console.log(` Stream attached to ${elementId}`);
+}
+
 
   /***********************
    * End / Cleanup
